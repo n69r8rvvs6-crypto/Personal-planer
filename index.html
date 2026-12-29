@@ -24,10 +24,11 @@ select,input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);b
 .badge{grid-column:1/-1;justify-self:end;position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:5;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;box-shadow:0 4px 14px #0000001a}.badge svg{width:28px;height:28px}.badge b{font-size:1.3rem}
 textarea,input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:11px;width:100%;background:#fff;color:inherit}.todo{border-left:5px solid;padding-left:10px;margin-top:14px}.strike{text-decoration:line-through;opacity:.55}.imp{color:#b4455a}.sub{margin:6px 6px 0 0}.row{flex-wrap:nowrap}
 .todo{border-radius:0 12px 12px 0;padding:8px 10px}.chip{border-left:5px solid;border-radius:0 8px 8px 0;padding:4px 10px}input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px}
+select{width:100%}.todo .row input[type=date]{width:150px;flex:none}.todo .row input[type=text]{min-width:0}
 </style></head><body><main id="app">Lädt …</main><nav id="nav"></nav><script>
-const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'To-dos',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
+const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'To-dos',lernen:'Lernen',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
 const CARDS={igel:['Hazel','--rosa'],aufgaben:['To-dos heute','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
-const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[],todos:[]});
+const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[],todos:[],exams:[]});
 let S=fresh(),db,ok=false,page='start',note='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -198,6 +199,34 @@ else return false;return true;
 function repeat(t){if(!t.rep)return;let n=t.date;do{if(t.rep==='m'){const x=new Date(n+'T12:00');x.setMonth(x.getMonth()+1);n=iso(x)}else n=add(n,t.rep==='w'?7:1)}while(n<=today());
 t.next=uid();S.todos.push({...t,id:t.next,date:n,done:null,pen:0,next:undefined,subs:t.subs.map(s=>({t:s.t,done:false}))})}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ok)render()});
+let lopen=null;
+const ST={offen:['Ausstehend','#f2b8ca'],arbeit:['In Bearbeitung','#f5df8e'],fertig:['Fertig','#b5d3a8']};
+const opts=(a,v)=>a.map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('');
+const until=d=>{const n=Math.round((new Date(d+'T12:00')-new Date(today()+'T12:00'))/864e5);return n===0?'heute':n===1?'morgen':n>0?`in ${n} Tagen`:`${-n} Tage her`};
+const units=()=>S.exams.flatMap(x=>x.units.map((u,i)=>({x,u,i}))).sort((a,b)=>a.u.date.localeCompare(b.u.date));
+const uRow=({x,u,i},full)=>`<div class="row"><button data-lu="${x.id}" data-i="${i}" class="${u.done?'g':''}">${u.done?'✓':'○'}</button><span class="${u.done?'strike':''}">${esc(u.t)}<br><small class="mute">${esc(x.title)} · ${nice(u.date)}${!u.done&&u.date<today()?' · <b class="imp">nachholen</b>':''}</small></span></div>`;
+function eCard(x){const e=lopen===x.id,n=x.units.length,f=x.units.filter(u=>u.done).length,[,c]=ST[x.status];
+return `<div class="todo" style="border-color:${c};background:${c}55"><div class="row"><span><b>${esc(x.title)}</b><br><small class="mute">${nice(x.date)} · ${until(x.date)}${x.status!=='fertig'&&x.date<today()?' · <b class="imp">überfällig</b>':''}</small></span><button data-lo="${x.id}">${e?'Zu':'Lernplan'}</button></div>
+<select data-ls="${x.id}" aria-label="Status">${opts(Object.entries(ST).map(([k,v])=>[k,v[0]]),x.status)}</select>${n?`<p class="mute">${f} von ${n} Einheiten</p><div class="bar"><i style="width:${f/n*100}%"></i></div>`:''}
+${e?`${x.units.map((u,i)=>`<div class="row"><button data-lu="${x.id}" data-i="${i}" class="${u.done?'g':''}">${u.done?'✓':'○'}</button><input type="text" data-ue="${x.id}" data-i="${i}" data-f="t" value="${esc(u.t)}"><input type="date" data-ue="${x.id}" data-i="${i}" data-f="date" value="${u.date}"><button data-ux="${x.id}" data-i="${i}" aria-label="entfernen">✕</button></div>`).join('')}
+<p><textarea id="lt" rows="3" placeholder="Themen, eines pro Zeile"></textarea></p><div class="row"><span>Start Tage vorher<input type="text" inputmode="numeric" id="lv" value="14"></span><span>Einheiten<input type="text" inputmode="numeric" id="ln" value="5"></span></div><p><button data-lgen="${x.id}">Plan vorschlagen</button> <button data-ladd="${x.id}">Einheit hinzufügen</button> <button data-ldel="${x.id}">Eintrag löschen</button></p>`:''}</div>`}
+function lernPage(){const all=[...S.exams].sort((a,b)=>a.date.localeCompare(b.date)),open=all.filter(x=>x.status!=='fertig'),fin=all.filter(x=>x.status==='fertig'),plan=units().filter(a=>!a.u.done&&a.x.status!=='fertig');
+return `<h1>Lernen</h1><div class="card"><h2>Neuer Eintrag</h2><p><input type="text" id="xt" placeholder="Titel"></p><p><input type="date" id="xd" value="${today()}"></p><button data-xadd="1">Hinzufügen</button></div>
+<div class="card"><h2>Mein Lernplan</h2>${plan.slice(0,10).map(uRow).join('')||'<p class="mute">Tippe bei einem Eintrag auf „Lernplan“.</p>'}</div>
+<div class="card wide"><h2>Anstehend</h2>${open.map(eCard).join('')||'<p class="mute">Nichts ausstehend.</p>'}</div>${fin.length?`<div class="card wide"><h2>Fertig</h2>${fin.map(eCard).join('')}</div>`:''}`}
+function lernClick(b){const q=b.dataset,f=id=>S.exams.find(x=>x.id===id);
+if(q.lo)lopen=lopen===q.lo?null:q.lo;
+else if(q.xadd){const title=$('xt').value.trim();if(!title)return true;S.exams.push({id:'e'+Date.now(),title,date:$('xd').value||today(),status:'offen',units:[]});save()}
+else if(q.lu){const u=f(q.lu).units[q.i];u.done=!u.done;if(u.done&&f(q.lu).status==='offen')f(q.lu).status='arbeit';save()}
+else if(q.ux){f(q.ux).units.splice(q.i,1);save()}
+else if(q.ladd){f(q.ladd).units.push({t:'Neue Einheit',date:today(),done:false});save()}
+else if(q.ldel){if(confirm('Eintrag samt Lernplan löschen?')){S.exams=S.exams.filter(x=>x.id!==q.ldel);save()}}
+else if(q.lgen){const x=f(q.lgen);if(x.units.length&&!confirm('Vorhandenen Plan ersetzen?'))return true;
+const topics=$('lt').value.split('\n').map(s=>s.trim()).filter(Boolean),days=Math.max(1,parseInt($('lv').value)||14),n=Math.min(30,Math.max(1,parseInt($('ln').value)||5));
+let start=add(x.date,-days);if(start<today())start=today();const len=Math.max(0,Math.round((new Date(x.date+'T12:00')-new Date(start+'T12:00'))/864e5)-1);
+x.units=Array.from({length:n},(_,i)=>({t:n>1&&i===n-1?'Wiederholung':topics.length?topics[i%topics.length]:'Lerneinheit '+(i+1),date:add(start,n>1?Math.round(i*len/(n-1)):0),done:false}));save()}
+else return false;return true}
+document.addEventListener('change',e=>{const q=e.target.dataset;if(q.ls){S.exams.find(x=>x.id===q.ls).status=e.target.value;save();render()}else if(q.ue&&e.target.value){S.exams.find(x=>x.id===q.ue).units[q.i][q.f]=e.target.value;save()}});
 const MSG=['Schön, dass du da bist! Heute zählt jeder kleine Schritt.','Los geht’s, ich feuere dich an!','Pausen gehören dazu. Du darfst auch mal durchatmen.','Du und ich, wir schaffen das in deinem Tempo!'];
 function energy(){const d=today(),l=(S.habits||[]).filter(h=>due(h,d)),r=l.length?l.filter(h=>done(h,d)).length/l.length:0,e=S.pause[d]?70:Math.round(40+60*r);return `<p>Energie: ${S.pause[d]?'erholt sich':r===1?'stolz und voller Energie':r>=.5?'fröhlich':'entspannt'}</p><div class="bar"><i style="width:${e}%"></i></div>`}
 function card(k){const[t,c,txt]=CARDS[k];
@@ -216,6 +245,7 @@ else if(page==='mehr'){h+=`<h1>Einstellungen</h1><div class="card"><h2>Dein Name
 else if(page==='habits'&&S.habits)h+=habitsPage();
 else if(page==='igel')h+=hazelPage();else if(page==='belohnung')h+=rewardPage();
 else if(page==='planer')h+=todoPage();
+else if(page==='lernen')h+=lernPage();
 else h+=`<h1>${PAGES[page]}</h1><p class="card">Dieser Bereich wird als Nächstes gebaut.</p>`;
 $('app').innerHTML=h}
 async function exportData(){const now=Date.now(),f=new File([JSON.stringify({...S,lastBackup:now},null,2)],'hazel-backup-'+new Date().toLocaleDateString('sv')+'.json',{type:'application/json'});
@@ -227,6 +257,7 @@ else if(d.hide){S.hidden=S.hidden.includes(d.hide)?S.hidden.filter(x=>x!==d.hide
 else if(S.habits&&habitClick(t)){}
 else if(shopClick(t)){}
 else if(todoClick(t)){}
+else if(lernClick(t)){}
 else if(t.id==='exp'){exportData();return}render()});
 document.addEventListener('change',async e=>{const t=e.target;
 if(t.id==='season'){S.season=t.value;save()}
