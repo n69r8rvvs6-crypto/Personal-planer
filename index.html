@@ -44,14 +44,15 @@ const DEF=()=>[['👟','Schritte (10.000)','seg',10],['😴','Schlaf','dial',450
 const act=(h,d)=>h.created<=d&&(!h.end||d<h.end),due=(h,d)=>act(h,d)&&!h.week&&h.days.includes(wd(d));
 const val=(h,d)=>S.log[h.week?mon(d):d]?.[h.id];
 const done=(h,d)=>{const v=val(h,d);return v!==undefined&&(h.type==='max'?v<=h.goal:v>=h.goal)};
+const rest=h=>h.rest??['h0','h3'].includes(h.id),free=(h,d)=>!!S.pause[d]&&rest(h);
 function calc(){let p=0,a=0;const hs=S.habits||[],t=today(),start=hs.map(h=>h.created).sort()[0]||t;
 for(let d=start;d<=t;d=add(d,1)){const l=hs.filter(h=>due(h,d)),n=l.filter(h=>done(h,d)).length;p+=n;if(l.length&&n===l.length)a+=4;
 if(wd(d)===1||d===start)p+=hs.filter(h=>h.week&&h.created<=add(mon(d),6)&&(!h.end||mon(d)<h.end)&&done(h,d)).length;
-if(d<t){let miss=S.pause[d]?0:l.length-n;
-if(wd(d)===0&&![0,1,2,3,4,5,6].some(i=>S.pause[add(mon(d),i)]))miss+=hs.filter(h=>h.week&&h.created<=mon(d)&&act(h,d)&&!done(h,d)).length;
+if(d<t){let miss=l.filter(h=>!done(h,d)&&!free(h,d)).length;
+if(wd(d)===0)miss+=hs.filter(h=>h.week&&h.created<=mon(d)&&act(h,d)&&!done(h,d)).length;
 p-=Math.min(miss*5,10)}}return{p,a}}
 function streak(h){let c=0,best=0;const t=today(),s=h.week?7:1;for(let d=h.week?mon(h.created):h.created;d<=t;d=add(d,s)){if(!h.week&&!h.days.includes(wd(d)))continue;
-if(done(h,d))best=Math.max(best,++c);else if(!S.pause[d]&&(h.week?d!==mon(t):d!==t))c=0}return[c,best]}
+if(done(h,d))best=Math.max(best,++c);else if(!free(h,d)&&(h.week?d!==mon(t):d!==t))c=0}return[c,best]}
 const fmt=(h,v)=>v===undefined?'–':h.unit==='min'?`${Math.floor(v/60)} h ${v%60} min`:`${v} ${h.unit}`;
 const K='stroke="#5d5266" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
 const ART={'👟':['Schuh','<path d="M5 27V15l8 1 6 7 13 3q4 1 3 6H5z" fill="#f3b9c8"/><path d="M5 29h30M15 19l4-2M18 22l4-2" fill="none"/>'],
@@ -76,10 +77,10 @@ function tile(h,d){const v=val(h,d),[c,b]=streak(h);const body=h.type==='seg'?`<
 :`<svg class="dial" data-dial="${h.id}" viewBox="0 0 200 135">${ring(h,v)}</svg><div class="row" style="justify-content:center"><button data-inc="${h.id}" data-n="-1">−</button><button data-inc="${h.id}" data-n="1">+</button></div>`;
 return `<section class="card p${S.habits.indexOf(h)%4}"><h2>${ic(h.icon)} ${esc(h.name)} ${done(h,d)?'✓':''}</h2>${body}<p class="mute">${h.week?'Diese Woche · ':''}Serie ${c} · Rekord ${b}</p></section>`}
 function habitsPage(){const t=today(),d=sel||t,hs=S.habits.filter(h=>act(h,d)&&(h.week||due(h,d))),days=[0,1,2,3,4,5,6].map(i=>add(mon(d),i));
-const dot=(h,x)=>`<i class="dot ${x>t||!(h.week?act(h,x):due(h,x))?'':done(h,x)?'g':val(h,x)!==undefined?'y':x<t&&!S.pause[x]?'r':''}" title="${x}"></i>`;
+const dot=(h,x)=>`<i class="dot ${x>t||!(h.week?act(h,x):due(h,x))?'':done(h,x)?'g':val(h,x)!==undefined?'y':x<t&&!free(h,x)?'r':''}" title="${x}"></i>`;
 const first=new Date();first.setDate(1);first.setMonth(first.getMonth()+month);const f=iso(first),len=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
 let cal='<i></i>'.repeat((wd(f)+6)%7);for(let i=0;i<len;i++){const x=add(f,i),l=S.habits.filter(h=>due(h,x)),n=l.filter(h=>done(h,x)).length;
-cal+=`<button data-day="${x}" class="${x>t||!l.length?'':n===l.length?'g':n?'y':x<t&&!S.pause[x]?'r':''}" ${x>t?'disabled':''}>${i+1}</button>`}
+cal+=`<button data-day="${x}" class="${x>t||!l.length?'':n===l.length?'g':n?'y':x<t&&l.some(h=>!done(h,x)&&!free(h,x))?'r':''}" ${x>t?'disabled':''}>${i+1}</button>`}
 return `<h1>Habits</h1><div class="card wide row"><button data-move="-1">‹</button><span><b>${d===t?'Heute':new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</b></span><button data-pause="${d}">${S.pause[d]?'Pause aktiv':'Pausentag'}</button><button data-move="1" ${d>=t?'disabled':''}>›</button></div>`+hs.map(h=>tile(h,d)).join('')+
 ``+chart()+`<div class="card wide"><h2>Woche</h2>${S.habits.filter(h=>!h.end).map(h=>`<div class="row"><span>${ic(h.icon)} ${esc(h.name)}</span>${days.map(x=>dot(h,x)).join('')}</div>`).join('')}</div>
 <div class="card wide"><div class="row"><button data-month="-1">‹</button><span>${first.toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</span><button data-month="1">›</button></div><div class="cal">${cal}</div></div>
@@ -88,7 +89,7 @@ let span=7;
 function chart(){const t=today(),ds=Array.from({length:span},(_,i)=>add(t,i-span+1)),v=ds.map(d=>S.habits.filter(h=>due(h,d)&&done(h,d)).length),max=Math.max(1,...ds.map(d=>S.habits.filter(h=>due(h,d)).length)),w=300/span;
 return `<div class="card wide"><h2>Erreichte Habits</h2><div class="row"><button data-span="7" class="${span===7?'g':''}">7 Tage</button><button data-span="30" class="${span===30?'g':''}">30 Tage</button></div><p class="mute">Insgesamt ${v.reduce((x,y)=>x+y,0)} in ${span} Tagen</p><svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Erreichte Habits pro Tag">${[0,.5,1].map(f=>`<path d="M20 ${120-f*105}H320" stroke="#e8e6ec"/><text x="0" y="${123-f*105}" font-size="9" fill="#75717f">${Math.round(f*max*10)/10}</text>`).join('')}${ds.map((d,i)=>{const x=20+i*w,hh=v[i]/max*105;return `<rect x="${x+w*.18}" y="${120-hh}" width="${w*.64}" height="${hh}" rx="${w*.2}" fill="#8db580"/>`+(span===7||i%5===4?`<text x="${x+w/2}" y="137" font-size="9" text-anchor="middle" fill="#75717f">${span===7?DN[wd(d)]:+d.slice(8)+'.'}</text>`:'')}).join('')}</svg></div>`}
 function form(){const h=S.habits.find(x=>x.id===edit)||{icon:'⭐',name:'',type:'seg',goal:1,days:ALL,week:false};
-return `<p>Bild<select id="fi">${Object.entries(ART).map(([k,[n]])=>`<option value="${k}" ${k===h.icon?'selected':''}>${n}</option>`).join('')}</select>Name<input type="text" id="fn" value="${esc(h.name)}">${h.type==='seg'?'Teilschritte (1–20)':h.unit==='min'?'Ziel in Minuten':'Ziel'}<input type="text" inputmode="numeric" id="fg" value="${h.goal}"></p><p>${ALL.map(i=>`<label><input type="checkbox" class="fd" value="${i}" ${h.days.includes(i)?'checked':''}>${DN[i]}</label> `).join('')}</p><p><label><input type="checkbox" id="fw" ${h.week?'checked':''}>Wochenziel</label></p><button data-save="1">Speichern</button> ${edit!=='new'?'<button data-del="1">Löschen</button>':''}`}
+return `<p>Bild<select id="fi">${Object.entries(ART).map(([k,[n]])=>`<option value="${k}" ${k===h.icon?'selected':''}>${n}</option>`).join('')}</select>Name<input type="text" id="fn" value="${esc(h.name)}">${h.type==='seg'?'Teilschritte (1–20)':h.unit==='min'?'Ziel in Minuten':'Ziel'}<input type="text" inputmode="numeric" id="fg" value="${h.goal}"></p><p>${ALL.map(i=>`<label><input type="checkbox" class="fd" value="${i}" ${h.days.includes(i)?'checked':''}>${DN[i]}</label> `).join('')}</p><p><label><input type="checkbox" id="fr" ${rest(h)?'checked':''}>Am Pausentag freigestellt</label><br><label><input type="checkbox" id="fw" ${h.week?'checked':''}>Wochenziel</label></p><button data-save="1">Speichern</button> ${edit!=='new'?'<button data-del="1">Löschen</button>':''}`}
 function setVal(h,v){const d=sel||today(),k=h.week?mon(d):d;(S.log[k]??={})[h.id]=v;save()}
 function habitClick(t){const q=t.dataset,h=S.habits.find(x=>x.id===(q.seg||q.inc||edit)),d=sel||today();
 if(q.seg){const n=+q.n;setVal(h,val(h,d)===n?n-1:n)}else if(q.inc){const v=val(h,d);setVal(h,v===undefined&&q.n<0?0:Math.max(0,Math.min(h.max,(v||0)+q.n*h.step)))}
@@ -97,7 +98,7 @@ else if(q.pause){S.pause[q.pause]=!S.pause[q.pause];save()}else if(q.edit)edit=q
 else if(q.del){if(confirm('Habit löschen? Der bisherige Verlauf bleibt erhalten.')){h.end=today();edit=null;save()}}
 else if(q.save){const name=$('fn').value.trim();if(!name)return true;const x=h||{id:'h'+Date.now(),type:'seg',created:today()};
 let g=Math.max(1,parseInt($('fg').value)||1);g=Math.min(g,x.type==='seg'?20:x.max);
-Object.assign(x,{icon:$('fi').value||'⭐',name,goal:g,week:$('fw').checked,days:[...document.querySelectorAll('.fd:checked')].map(e=>+e.value)});if(!h)S.habits.push(x);edit=null;save()}
+Object.assign(x,{icon:$('fi').value||'⭐',name,goal:g,week:$('fw').checked,rest:$('fr').checked,days:[...document.querySelectorAll('.fd:checked')].map(e=>+e.value)});if(!h)S.habits.push(x);edit=null;save()}
 else return false;return true}
 let drag=null;
 function turn(e){const{h,el}=drag,r=el.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=r.y+r.height*108/135-e.clientY;
