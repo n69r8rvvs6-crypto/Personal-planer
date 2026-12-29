@@ -25,6 +25,7 @@ select,input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);b
 textarea,input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:11px;width:100%;background:#fff;color:inherit}.todo{border-left:5px solid;padding-left:10px;margin-top:14px}.strike{text-decoration:line-through;opacity:.55}.imp{color:#b4455a}.sub{margin:6px 6px 0 0}.row{flex-wrap:nowrap}
 .todo{border-radius:0 12px 12px 0;padding:8px 10px}.chip{border-left:5px solid;border-radius:0 8px 8px 0;padding:4px 10px}input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px}
 select{width:100%}.todo .row input[type=date]{width:150px;flex:none}.todo .row input[type=text]{min-width:0}
+.day{text-align:center;padding:8px 0;border-radius:10px}.now{outline:2px solid var(--ink)}
 </style></head><body><main id="app">Lädt …</main><nav id="nav"></nav><script>
 const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'To-dos',lernen:'Lernen',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
 const CARDS={igel:['Hazel','--rosa'],aufgaben:['To-dos heute','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
@@ -213,9 +214,13 @@ ${e?`${x.units.map((u,i)=>`<div class="row"><button data-lu="${x.id}" data-i="${
 function lernPage(){const all=[...S.exams].sort((a,b)=>a.date.localeCompare(b.date)),open=all.filter(x=>x.status!=='fertig'),fin=all.filter(x=>x.status==='fertig'),plan=units().filter(a=>!a.u.done&&a.x.status!=='fertig');
 return `<h1>Lernen</h1><div class="card"><h2>Neuer Eintrag</h2><p><input type="text" id="xt" placeholder="Titel"></p><p><input type="date" id="xd" value="${today()}"></p><button data-xadd="1">Hinzufügen</button></div>
 <div class="card"><h2>Mein Lernplan</h2>${plan.slice(0,10).map(uRow).join('')||'<p class="mute">Tippe bei einem Eintrag auf „Lernplan“.</p>'}</div>
-<div class="card wide"><h2>Anstehend</h2>${open.map(eCard).join('')||'<p class="mute">Nichts ausstehend.</p>'}</div>${fin.length?`<div class="card wide"><h2>Fertig</h2>${fin.map(eCard).join('')}</div>`:''}`}
+<div class="card wide"><h2>Anstehend</h2>${open.map(eCard).join('')||'<p class="mute">Nichts ausstehend.</p>'}</div>${fin.length?`<div class="card wide"><h2>Fertig</h2>${fin.map(eCard).join('')}</div>`:''}${lernCal()}`}
+let lm=0;
+function lernCal(){const f=new Date();f.setDate(1);f.setMonth(f.getMonth()+lm);const s=iso(f),len=new Date(f.getFullYear(),f.getMonth()+1,0).getDate(),list=[];
+const days=Array.from({length:len},(_,i)=>{const d=add(s,i),l=S.exams.filter(x=>x.date===d);list.push(...l);const x=l.find(a=>a.status!=='fertig')||l[0];return `<div class="day ${d===today()?'now':''}" style="${x?'background:'+ST[x.status][1]:''}">${i+1}${l.length>1?`<small> ×${l.length}</small>`:''}</div>`}).join('');
+return `<div class="card wide"><div class="row"><button data-lm="-1">‹</button><span><b>${nice(s,{month:'long',year:'numeric'})}</b></span><button data-lm="1">›</button></div><div class="cal">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(n=>`<small class="day">${n}</small>`).join('')}${'<i></i>'.repeat((wd(s)+6)%7)}${days}</div>${list.map(x=>`<p class="chip" style="border-color:${ST[x.status][1]}">${nice(x.date)} · ${esc(x.title)}</p>`).join('')||'<p class="mute">Keine Termine in diesem Monat.</p>'}</div>`}
 function lernClick(b){const q=b.dataset,f=id=>S.exams.find(x=>x.id===id);
-if(q.lo)lopen=lopen===q.lo?null:q.lo;
+if(q.lm)lm+=+q.lm;else if(q.lo)lopen=lopen===q.lo?null:q.lo;
 else if(q.xadd){const title=$('xt').value.trim();if(!title)return true;S.exams.push({id:'e'+Date.now(),title,date:$('xd').value||today(),status:'offen',units:[]});save()}
 else if(q.lu){const u=f(q.lu).units[q.i];u.done=!u.done;if(u.done&&f(q.lu).status==='offen')f(q.lu).status='arbeit';save()}
 else if(q.ux){f(q.ux).units.splice(q.i,1);save()}
