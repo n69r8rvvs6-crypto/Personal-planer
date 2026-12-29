@@ -7,7 +7,7 @@
 main{max-width:920px;margin:auto;padding:28px 20px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 h1{grid-column:1/-1;font-size:2rem;letter-spacing:-.03em;margin:0}h1+p{grid-column:1/-1;margin:-12px 0 4px;color:var(--mute)}h2{font-size:.95rem;font-weight:600;margin:0 0 10px}p{margin:6px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}main>p.card{grid-column:1/-1;margin:0}
-.hero{grid-column:1/-1;background:linear-gradient(160deg,#ebe8f4,#f6ecec 55%,#e6eee6)}
+.hero{grid-column:1/-1;background:var(--card)}
 #igel{mix-blend-mode:multiply;display:block;width:min(460px,100%);margin:auto;cursor:pointer}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;justify-content:safe center;background:#fffffff2;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 button,.file{font:inherit;color:inherit;border:0;border-radius:11px;background:var(--lav);padding:10px 14px;min-height:44px;cursor:pointer}
@@ -16,10 +16,12 @@ select,input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);b
 .bar{height:6px;background:#ffffffb0;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--salbei)}
 .row{display:flex;gap:8px;align-items:center;margin-top:8px}.row span{flex:1}
 .stats{display:flex;gap:28px}.stats div{display:flex;gap:10px;align-items:center;color:var(--mute)}.stats b{display:block;font-size:1.7rem;color:var(--ink);line-height:1.1}.stats svg{width:38px;height:38px}
+.wide{grid-column:1/-1}.mute{color:var(--mute);font-size:.85rem}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1;min-width:46px}.seg .on,.g{background:var(--salbei);color:#fff}.y{background:#f1d98a}.r{background:#eeb4bc}.dial{display:block;width:200px;margin:auto;touch-action:none;user-select:none}.dot{width:18px;height:18px;border-radius:50%;background:var(--lav)}.dot.g{background:var(--salbei)}.dot.y{background:#f1d98a}.dot.r{background:#eeb4bc}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:8px}.cal button{padding:6px 0}
+.ic{width:30px;height:30px;vertical-align:middle;flex:none}
 </style></head><body><main id="app">Lädt …</main><nav id="nav"></nav><script>
 const PAGES={start:'Start',habits:'Habits',planer:'Planer',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
 const CARDS={igel:['Hazel','--rosa'],aufgaben:['Aufgaben und Termine','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
-const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null});
+const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{}});
 let S=fresh(),db,ok=false,page='start',note='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -31,11 +33,80 @@ const ACC={"winter": "<g transform=\"translate(345 300) rotate(-35)\"><path d=\"
 function hazel(){const m=new Date().getMonth(),k=ACC[S.season]!==undefined?S.season:m<2||m>10?'winter':m<5?'fruehling':m<8?'sommer':'herbst';
 return `<svg id="igel" viewBox="60 150 950 780" role="img" aria-label="Hazel. Antippen zum Streicheln"><image href="${k==='herbst'?LEAF:BARE}" width="1113" height="1074" preserveAspectRatio="none"/>${ACC[k]}</svg>`}
 const ICON={p:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 7h20l7 10-17 18L3 17z" fill="#9b8bd0"/><path d="M3 17h34L20 35z" fill="#7a69b5"/><path d="M14 17l6-10 6 10-6 18z" fill="#c5baea"/></svg>',e:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 18h22q0 14-11 19Q9 32 9 18z" fill="#b9844f"/><path d="M6 19q1-11 14-11t14 11z" fill="#6f4f38"/><path d="M20 9q0-5 4-6" stroke="#6f4f38" stroke-width="3" fill="none"/></svg>'};
+const iso=d=>d.toLocaleDateString('sv'),today=()=>iso(new Date()),add=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const wd=s=>new Date(s+'T12:00').getDay(),mon=s=>add(s,-((wd(s)+6)%7)),ALL=[1,2,3,4,5,6,0],DN=['So','Mo','Di','Mi','Do','Fr','Sa'];
+let sel=null,month=0,edit=null;
+const DEF=()=>[['👟','Schritte (10.000)','seg',10],['😴','Schlaf','dial',450,720,5,'min'],['💊','Vitamine','seg',1],['⌚','Ringe schließen','seg',3],['🥗','Essen tracken','seg',1],['📱','Instagram max.','max',30,180,1,'min'],['📖','Lesen','dial',25,100,1,'Seiten'],['🎯','Konzentrierte Arbeit (Std.)','seg',6,0,0,'',1]].map(([icon,name,type,goal,max,step,unit,week],i)=>({id:'h'+i,icon,name,type,goal,max,step,unit,week:!!week,days:ALL,created:today()}));
+const act=(h,d)=>h.created<=d&&(!h.end||d<h.end),due=(h,d)=>act(h,d)&&!h.week&&h.days.includes(wd(d));
+const val=(h,d)=>S.log[h.week?mon(d):d]?.[h.id];
+const done=(h,d)=>{const v=val(h,d);return v!==undefined&&(h.type==='max'?v<=h.goal:v>=h.goal)};
+function calc(){let p=0,a=0;const hs=S.habits||[],t=today(),start=hs.map(h=>h.created).sort()[0]||t;
+for(let d=start;d<=t;d=add(d,1)){const l=hs.filter(h=>due(h,d)),n=l.filter(h=>done(h,d)).length;p+=n;if(l.length&&n===l.length)a+=4;
+if(wd(d)===1||d===start)p+=hs.filter(h=>h.week&&h.created<=add(mon(d),6)&&(!h.end||mon(d)<h.end)&&done(h,d)).length;
+if(d<t){let miss=S.pause[d]?0:l.length-n;
+if(wd(d)===0&&![0,1,2,3,4,5,6].some(i=>S.pause[add(mon(d),i)]))miss+=hs.filter(h=>h.week&&h.created<=mon(d)&&act(h,d)&&!done(h,d)).length;
+p-=Math.min(miss*5,10)}}return{p,a}}
+function streak(h){let c=0,best=0;const t=today(),s=h.week?7:1;for(let d=h.week?mon(h.created):h.created;d<=t;d=add(d,s)){if(!h.week&&!h.days.includes(wd(d)))continue;
+if(done(h,d))best=Math.max(best,++c);else if(!S.pause[d]&&(h.week?d!==mon(t):d!==t))c=0}return[c,best]}
+const fmt=(h,v)=>v===undefined?'–':h.unit==='min'?`${Math.floor(v/60)} h ${v%60} min`:`${v} ${h.unit}`;
+const K='stroke="#5d5266" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const ART={'👟':['Schuh','<path d="M5 27V15l8 1 6 7 13 3q4 1 3 6H5z" fill="#f3b9c8"/><path d="M5 29h30M15 19l4-2M18 22l4-2" fill="none"/>'],
+'😴':['Mond','<path d="M25 5a16 16 0 1 0 10 25A13 13 0 0 1 25 5z" fill="#f8e29a"/><path d="M27 12h6l-6 7h6" fill="none"/>'],
+'💊':['Vitamine','<g transform="rotate(-40 20 20)"><rect x="6" y="13" width="28" height="14" rx="7" fill="#fff"/><path d="M20 13h7a7 7 0 0 1 0 14h-7z" fill="#f2a9a0"/></g>'],
+'⌚':['Ringe','<g fill="none" stroke-width="3.5"><circle cx="20" cy="20" r="15" stroke="#ec8fa6"/><circle cx="20" cy="20" r="10" stroke="#9cc48a"/><circle cx="20" cy="20" r="5" stroke="#8fbde0"/></g>'],
+'🥗':['Salat','<circle cx="13" cy="17" r="7" fill="#b9d8a5"/><circle cx="23" cy="13" r="7" fill="#9cc48a"/><circle cx="28" cy="19" r="5" fill="#f2a9a0"/><path d="M4 20h32q-2 15-16 15T4 20z" fill="#f6dfc0"/>'],
+'📱':['Handy','<rect x="11" y="4" width="18" height="32" rx="5" fill="#cfc2ef"/><rect x="14" y="9" width="12" height="20" rx="2" fill="#fff"/><path d="M20 24l-4-4q0-4 4-1 4-3 4 1z" fill="#f3b9c8"/>'],
+'📖':['Buch','<path d="M20 11Q12 5 4 9v23q8-4 16 2 8-6 16-2V9q-8-4-16 2z" fill="#fdf0c4"/><path d="M20 11v23M8 15h8M8 20h8M24 15h8M24 20h8" fill="none"/>'],
+'🎯':['Lampe','<path d="M12 35h18M21 35l8-14-9-9" fill="none"/><path d="M8 18l8-12 9 8z" fill="#a9d3c6"/><path d="M9 21l-4 6M15 22v6" stroke="#e5b93f" fill="none"/>'],
+'💧':['Wasser','<path d="M20 4Q32 19 32 26a12 11 0 0 1-24 0Q8 19 20 4z" fill="#b5d8f0"/>'],
+'🧘':['Lotus','<path d="M20 8q9 11 0 23-9-12 0-23zM5 16q13 1 15 15Q6 32 5 16zM35 16q-13 1-15 15 14 1 15-15z" fill="#f3b9c8"/>'],
+'⭐':['Stern','<path d="M20 4l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#f8e29a"/>']};
+const ic=(k,a='class="ic"')=>`<svg ${a} viewBox="0 0 40 40"><g ${K}>${(ART[k]||ART['⭐'])[1]}</g></svg>`;
+const season=()=>{const m=new Date().getMonth();return ['winter','fruehling','sommer','herbst'].includes(S.season)?S.season:m<2||m>10?'winter':m<5?'fruehling':m<8?'sommer':'herbst'};
+const DECO={winter:['#8fb4dc','<path d="M20 6v28M8 13l24 14M32 13L8 27"/>'],fruehling:['#e79ab0','<circle cx="20" cy="12" r="6"/><circle cx="28" cy="19" r="6"/><circle cx="24" cy="28" r="6"/><circle cx="15" cy="27" r="6"/><circle cx="12" cy="18" r="6"/>'],sommer:['#e5b93f','<circle cx="20" cy="20" r="7"/><path d="M20 4v5M20 31v5M4 20h5M31 20h5M9 9l3 3M28 28l3 3M31 9l-3 3M12 28l-3 3"/>'],herbst:['#c9843c','<path d="M8 30Q8 8 32 8Q32 30 8 30zM6 34l18-18"/>']};
+function theme(){const k=season(),[c,p]=DECO[k],t=(x,y,z)=>`<g transform="translate(${x} ${y}) scale(${z})">${p}</g>`;document.body.dataset.s=k;
+document.body.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="190" height="190" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" opacity=".3">${t(15,20,.8)}${t(120,75,.55)}${t(55,135,.65)}</svg>`)}")`}
+const ring=(h,v)=>{const f=Math.min((v||0)/h.max,1),c=h.type==='max'?(v>h.goal?'#d9707f':'#8db580'):(v>=h.goal?'#8db580':'#a996d8'),a=Math.PI*(1-f),arc='M20 108A80 80 0 0 1 180 108';
+return `<path d="${arc}" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/><path d="${arc}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${f*251.3} 400" opacity="${f?1:0}"/><circle cx="${100+80*Math.cos(a)}" cy="${108-80*Math.sin(a)}" r="12" fill="#fff" stroke="${c}" stroke-width="5"/>${ic(h.icon,'x="80" y="45" width="40" height="40"')}<text x="100" y="108" text-anchor="middle" font-size="19" font-weight="700">${fmt(h,v)}</text><text x="100" y="126" text-anchor="middle" font-size="11" fill="#75717f">${h.type==='max'?'höchstens':'Ziel'} ${fmt(h,h.goal)}</text>`};
+function tile(h,d){const v=val(h,d),[c,b]=streak(h);const body=h.type==='seg'?`<div class="seg">${Array.from({length:h.goal},(_,i)=>`<button data-seg="${h.id}" data-n="${i+1}" class="${v>i?'on':''}" aria-label="${h.name}, Schritt ${i+1}">${v>i?'✓':i+1}</button>`).join('')}</div>`
+:`<svg class="dial" data-dial="${h.id}" viewBox="0 0 200 135">${ring(h,v)}</svg><div class="row" style="justify-content:center"><button data-inc="${h.id}" data-n="-1">−</button><button data-inc="${h.id}" data-n="1">+</button></div>`;
+return `<section class="card p${S.habits.indexOf(h)%4}"><h2>${ic(h.icon)} ${esc(h.name)} ${done(h,d)?'✓':''}</h2>${body}<p class="mute">${h.week?'Diese Woche · ':''}Serie ${c} · Rekord ${b}</p></section>`}
+function habitsPage(){const t=today(),d=sel||t,hs=S.habits.filter(h=>act(h,d)&&(h.week||due(h,d))),days=[0,1,2,3,4,5,6].map(i=>add(mon(d),i));
+const dot=(h,x)=>`<i class="dot ${x>t||!(h.week?act(h,x):due(h,x))?'':done(h,x)?'g':val(h,x)!==undefined?'y':x<t&&!S.pause[x]?'r':''}" title="${x}"></i>`;
+const first=new Date();first.setDate(1);first.setMonth(first.getMonth()+month);const f=iso(first),len=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+let cal='<i></i>'.repeat((wd(f)+6)%7);for(let i=0;i<len;i++){const x=add(f,i),l=S.habits.filter(h=>due(h,x)),n=l.filter(h=>done(h,x)).length;
+cal+=`<button data-day="${x}" class="${x>t||!l.length?'':n===l.length?'g':n?'y':x<t&&!S.pause[x]?'r':''}" ${x>t?'disabled':''}>${i+1}</button>`}
+return `<h1>Habits</h1><div class="card wide row"><button data-move="-1">‹</button><span><b>${d===t?'Heute':new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</b></span><button data-pause="${d}">${S.pause[d]?'Pause aktiv':'Pausentag'}</button><button data-move="1" ${d>=t?'disabled':''}>›</button></div>`+hs.map(h=>tile(h,d)).join('')+
+``+chart()+`<div class="card wide"><h2>Woche</h2>${S.habits.filter(h=>!h.end).map(h=>`<div class="row"><span>${ic(h.icon)} ${esc(h.name)}</span>${days.map(x=>dot(h,x)).join('')}</div>`).join('')}</div>
+<div class="card wide"><div class="row"><button data-month="-1">‹</button><span>${first.toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</span><button data-month="1">›</button></div><div class="cal">${cal}</div></div>
+<div class="card wide"><h2>Habits bearbeiten</h2>${S.habits.filter(h=>!h.end).map(h=>`<div class="row"><span>${ic(h.icon)} ${esc(h.name)}</span><button data-edit="${h.id}">Ändern</button></div>`).join('')}<button data-edit="new">Neues Habit</button>${edit?form():''}</div>`}
+let span=7;
+function chart(){const t=today(),ds=Array.from({length:span},(_,i)=>add(t,i-span+1)),v=ds.map(d=>S.habits.filter(h=>due(h,d)&&done(h,d)).length),max=Math.max(1,...ds.map(d=>S.habits.filter(h=>due(h,d)).length)),w=300/span;
+return `<div class="card wide"><h2>Erreichte Habits</h2><div class="row"><button data-span="7" class="${span===7?'g':''}">7 Tage</button><button data-span="30" class="${span===30?'g':''}">30 Tage</button></div><p class="mute">Insgesamt ${v.reduce((x,y)=>x+y,0)} in ${span} Tagen</p><svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Erreichte Habits pro Tag">${[0,.5,1].map(f=>`<path d="M20 ${120-f*105}H320" stroke="#e8e6ec"/><text x="0" y="${123-f*105}" font-size="9" fill="#75717f">${Math.round(f*max*10)/10}</text>`).join('')}${ds.map((d,i)=>{const x=20+i*w,hh=v[i]/max*105;return `<rect x="${x+w*.18}" y="${120-hh}" width="${w*.64}" height="${hh}" rx="${w*.2}" fill="#8db580"/>`+(span===7||i%5===4?`<text x="${x+w/2}" y="137" font-size="9" text-anchor="middle" fill="#75717f">${span===7?DN[wd(d)]:+d.slice(8)+'.'}</text>`:'')}).join('')}</svg></div>`}
+function form(){const h=S.habits.find(x=>x.id===edit)||{icon:'⭐',name:'',type:'seg',goal:1,days:ALL,week:false};
+return `<p>Bild<select id="fi">${Object.entries(ART).map(([k,[n]])=>`<option value="${k}" ${k===h.icon?'selected':''}>${n}</option>`).join('')}</select>Name<input type="text" id="fn" value="${esc(h.name)}">${h.type==='seg'?'Teilschritte (1–20)':h.unit==='min'?'Ziel in Minuten':'Ziel'}<input type="text" inputmode="numeric" id="fg" value="${h.goal}"></p><p>${ALL.map(i=>`<label><input type="checkbox" class="fd" value="${i}" ${h.days.includes(i)?'checked':''}>${DN[i]}</label> `).join('')}</p><p><label><input type="checkbox" id="fw" ${h.week?'checked':''}>Wochenziel</label></p><button data-save="1">Speichern</button> ${edit!=='new'?'<button data-del="1">Löschen</button>':''}`}
+function setVal(h,v){const d=sel||today(),k=h.week?mon(d):d;(S.log[k]??={})[h.id]=v;save()}
+function habitClick(t){const q=t.dataset,h=S.habits.find(x=>x.id===(q.seg||q.inc||edit)),d=sel||today();
+if(q.seg){const n=+q.n;setVal(h,val(h,d)===n?n-1:n)}else if(q.inc){const v=val(h,d);setVal(h,v===undefined&&q.n<0?0:Math.max(0,Math.min(h.max,(v||0)+q.n*h.step)))}
+else if(q.move){const x=add(d,+q.move);sel=x>=today()?null:x}else if(q.day){sel=q.day===today()?null:q.day;scrollTo(0,0)}else if(q.month)month+=+q.month;else if(q.span)span=+q.span;
+else if(q.pause){S.pause[q.pause]=!S.pause[q.pause];save()}else if(q.edit)edit=q.edit;
+else if(q.del){if(confirm('Habit löschen? Der bisherige Verlauf bleibt erhalten.')){h.end=today();edit=null;save()}}
+else if(q.save){const name=$('fn').value.trim();if(!name)return true;const x=h||{id:'h'+Date.now(),type:'seg',created:today()};
+let g=Math.max(1,parseInt($('fg').value)||1);g=Math.min(g,x.type==='seg'?20:x.max);
+Object.assign(x,{icon:$('fi').value||'⭐',name,goal:g,week:$('fw').checked,days:[...document.querySelectorAll('.fd:checked')].map(e=>+e.value)});if(!h)S.habits.push(x);edit=null;save()}
+else return false;return true}
+let drag=null;
+function turn(e){const{h,el}=drag,r=el.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=r.y+r.height*108/135-e.clientY;
+const f=y<0?(x<0?0:1):1-Math.atan2(y,x)/Math.PI;drag.v=Math.round(f*h.max/h.step)*h.step;el.innerHTML=ring(h,drag.v)}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-dial]');if(!el)return;const h=S.habits.find(x=>x.id===el.dataset.dial);drag={h,el,v:val(h,sel||today())};el.setPointerCapture(e.pointerId);drag.v=undefined;turn(e)});
+document.addEventListener('pointermove',e=>{if(drag)turn(e)});
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,()=>{if(drag){setVal(drag.h,drag.v);drag=null;render()}});
 const MSG=['Schön, dass du da bist! Heute zählt jeder kleine Schritt.','Los geht’s, ich feuere dich an!','Pausen gehören dazu. Du darfst auch mal durchatmen.','Du und ich, wir schaffen das in deinem Tempo!'];
+function energy(){const d=today(),l=(S.habits||[]).filter(h=>due(h,d)),r=l.length?l.filter(h=>done(h,d)).length/l.length:0,e=S.pause[d]?70:Math.round(40+60*r);return `<p>Energie: ${S.pause[d]?'erholt sich':r===1?'stolz und voller Energie':r>=.5?'fröhlich':'entspannt'}</p><div class="bar"><i style="width:${e}%"></i></div>`}
 function card(k){const[t,c,txt]=CARDS[k];
-const body=k==='igel'?hazel()+`<p id="say">${MSG[new Date().getDate()%MSG.length]}</p><p>Energie: entspannt</p><div class="bar"><i style="width:60%"></i></div>`:k==='punkte'?`<div class="stats"><div>${ICON.p}<span><b>0</b>Punkte</span></div><div>${ICON.e}<span><b>0</b>Eicheln</span></div></div>`:`<p>${txt}</p>`;
+const body=k==='igel'?hazel()+`<p id="say">${MSG[new Date().getDate()%MSG.length]}</p>${energy()}`:k==='punkte'?`<div class="stats"><div>${ICON.p}<span><b>${calc().p}</b>Punkte</span></div><div>${ICON.e}<span><b>${calc().a}</b>Eicheln</span></div></div>`:k==='habits'?(S.habits||[]).filter(h=>due(h,today())).map(h=>`<p>${ic(h.icon)} ${esc(h.name)} ${done(h,today())?'✓':''}</p>`).join('')+'<button data-p="habits">Eintragen</button>':`<p>${txt}</p>`;
 return `<section class="card ${k==='igel'?'hero':''}"><h2>${t}</h2>${body}</section>`}
-function render(){
+function render(){theme();
 $('nav').innerHTML=Object.entries(PAGES).map(([k,v])=>`<button data-p="${k}" ${k===page?'aria-current="page"':''}>${v}</button>`).join('');
 let h=note?`<p class="card" role="alert">${note}</p>`:'';
 if(page==='start'){h+=`<h1>Hallo ${esc(S.name)}!</h1><p>${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>`;
@@ -45,6 +116,7 @@ else if(page==='mehr'){h+=`<h1>Einstellungen</h1><div class="card"><h2>Dein Name
 <div class="card"><h2>Hazels Jahreszeit</h2><select id="season">${[["auto","Automatisch"],["winter","Winter"],["fruehling","Frühling"],["sommer","Sommer"],["herbst","Herbst"]].map(([v,n])=>`<option value="${v}" ${S.season===v?'selected':''}>${n}</option>`).join('')}</select></div>
 <div class="card"><h2>Startseite anordnen</h2>${S.order.map((k,i)=>`<div class="row"><span>${CARDS[k][0]}</span><button data-up="${i}" aria-label="nach oben">↑</button><button data-hide="${k}">${S.hidden.includes(k)?'Einblenden':'Ausblenden'}</button></div>`).join('')}</div>
 <div class="card"><h2>Backup</h2><p>${S.lastBackup?'Zuletzt exportiert am '+new Date(S.lastBackup).toLocaleDateString('de-DE'):'Noch kein Backup.'}</p><button id="exp">Backup exportieren</button> <label class="file">Backup importieren<input type="file" id="imp" accept=".json" hidden></label></div>`}
+else if(page==='habits'&&S.habits)h+=habitsPage();
 else h+=`<h1>${PAGES[page]}</h1><p class="card">Dieser Bereich wird als Nächstes gebaut.</p>`;
 $('app').innerHTML=h}
 async function exportData(){const now=Date.now(),f=new File([JSON.stringify({...S,lastBackup:now},null,2)],'hazel-backup-'+new Date().toLocaleDateString('sv')+'.json',{type:'application/json'});
@@ -53,12 +125,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,#igel');i
 if(t.id==='igel'){$('say').textContent='Hihi, das kitzelt! Danke, '+S.name+'!';return}
 if(d.p){page=d.p;scrollTo(0,0)}else if(d.up>0){const i=+d.up;[S.order[i-1],S.order[i]]=[S.order[i],S.order[i-1]];save()}
 else if(d.hide){S.hidden=S.hidden.includes(d.hide)?S.hidden.filter(x=>x!==d.hide):[...S.hidden,d.hide];save()}
+else if(S.habits&&habitClick(t)){}
 else if(t.id==='exp'){exportData();return}render()});
 document.addEventListener('change',async e=>{const t=e.target;
 if(t.id==='season'){S.season=t.value;save()}
 if(t.id==='name'){S.name=t.value.trim()||'Sara';save()}
 if(t.id==='imp'&&t.files[0]){try{const d=JSON.parse(await t.files[0].text());if(d.app!=='hazel'||!Array.isArray(d.order)||!Array.isArray(d.hidden))throw 0;
-if(confirm('Aktuelle Daten durch das Backup ersetzen?')){S={...fresh(),...d};save();note='Backup importiert.'}}catch(x){note='Diese Datei ist kein gültiges Hazel-Backup.'}render()}});
-(async()=>{try{db=await open();const d=await read();if(d)S={...fresh(),...d};ok=true;save();navigator.storage?.persist?.()}catch(e){note='Der Speicher ist nicht erreichbar. Änderungen werden gerade nicht gesichert.'}render()})();
+if(confirm('Aktuelle Daten durch das Backup ersetzen?')){S={...fresh(),...d};S.habits??=DEF();save();note='Backup importiert.'}}catch(x){note='Diese Datei ist kein gültiges Hazel-Backup.'}render()}});
+(async()=>{try{db=await open();const d=await read();if(d)S={...fresh(),...d};ok=true;S.habits??=DEF();save();navigator.storage?.persist?.()}catch(e){note='Der Speicher ist nicht erreichbar. Änderungen werden gerade nicht gesichert.'}render()})();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script></body></html>
