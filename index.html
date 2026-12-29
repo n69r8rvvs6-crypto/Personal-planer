@@ -22,10 +22,11 @@ select,input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);b
 .ric{width:46px;height:46px;flex:none}.kinds{display:flex;justify-content:space-around;flex-wrap:wrap}
 .pop{display:block;width:150px;margin:auto}
 .badge{grid-column:1/-1;justify-self:end;position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:5;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;box-shadow:0 4px 14px #0000001a}.badge svg{width:28px;height:28px}.badge b{font-size:1.3rem}
+textarea,input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:11px;width:100%;background:#fff;color:inherit}.todo{border-left:5px solid;padding-left:10px;margin-top:14px}.strike{text-decoration:line-through;opacity:.55}.imp{color:#b4455a}.sub{margin:6px 6px 0 0}.row{flex-wrap:nowrap}
 </style></head><body><main id="app">Lädt …</main><nav id="nav"></nav><script>
-const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'Planer',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
-const CARDS={igel:['Hazel','--rosa'],aufgaben:['Aufgaben und Termine','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
-const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[]});
+const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'To-dos',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
+const CARDS={igel:['Hazel','--rosa'],aufgaben:['To-dos heute','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
+const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[],todos:[]});
 let S=fresh(),db,ok=false,page='start',note='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -146,7 +147,7 @@ variant('mutze','Mütze',20,'kopf','645 265 250 190',c=>`<path d="M680 425Q690 3
 variant('masche','Schleife',10,'ohr','575 385 130 100',c=>`<path d="M640 438l-50-32q-12 32 0 62zM640 438l50-32q12 32 0 62z" fill="${c}"/><circle cx="640" cy="438" r="14" fill="${c}"/>`,[1,4]);
 variant('querbinder','Fliege',15,'hals','625 660 140 90',c=>`<path d="M695 705l-52-28v56zM695 705l52-28v56z" fill="${c}"/><circle cx="695" cy="705" r="13" fill="${c}"/>`,[0,4]);
 const POPCORN=`<svg class="pop" viewBox="0 0 120 130" aria-hidden="true"><ellipse cx="60" cy="122" rx="40" ry="6" fill="#0001"/><g fill="#fbe7a1" stroke="#d9b45a" stroke-width="1.5">${[[30,48,14],[90,50,14],[44,34,16],[76,34,16],[60,24,15],[60,44,17],[38,54,12],[80,54,13],[18,116,7],[103,112,6]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><path d="M22 54h76l-12 68H34z" fill="#fff8ef"/><path d="M33 54l8 68h9l-5-68zM55 54l1 68h8l1-68zM87 54l-8 68h-9l5-68z" fill="#d9707f"/><path d="M20 52h80v8H20z" fill="#c9606c"/></svg>`;
-const points=()=>calc().p-S.spent,acorns=()=>calc().a-S.owned.reduce((n,k)=>n+(WEAR[k]?.[1]||0),0);
+const points=()=>calc().p+todoPoints()-S.spent,acorns=()=>calc().a-S.owned.reduce((n,k)=>n+(WEAR[k]?.[1]||0),0);
 function hazelPage(){return `<h1>Hazel</h1><div class="badge">${ICON.e}<b>${acorns()}</b> Eicheln</div><section class="card hero">${hazel()}<p id="say"></p></section><div class="card wide"><h2>Kleiderschrank</h2><div class="shop">${Object.entries(WEAR).map(([k,[n,c,,v,a]])=>{const own=S.owned.includes(k),on=S.worn.includes(k);return `<div><svg viewBox="${v}">${a}</svg><b>${n}</b><button data-wear="${k}" class="${on?'g':''}" ${!own&&acorns()<c?'disabled':''}>${on?'Ausziehen':own?'Anziehen':c+' Eicheln'}</button></div>`}).join('')}</div></div>`}
 function rewardPage(){const p=points(),row=r=>`<div class="row"><span><b>${esc(r.title)}</b><br><small class="mute">${esc(r.kind)} · ${r.cost} Punkte</small></span>${r.got?`<button data-used="${r.id}">${r.kind==='Sonstiges'?'Eingelöst':'Geschaut'}</button>`:`<button data-buy="${r.id}" ${p<r.cost?'disabled':''}>${p<r.cost?'Noch '+(r.cost-p):'Freischalten'}</button><button data-drop="${r.id}">✕</button>`}</div>`;
 const got=S.rewards.filter(r=>r.got),open=S.rewards.filter(r=>!r.got);
@@ -160,10 +161,43 @@ else if(q.new){const title=$('rt').value.trim();if(!title)return true;S.rewards.
 else return false;save();return true}
 function mig(){for(const h of S.habits){const c={h0:[1000,100,'Schritte'],h3:[1,1,'Ringe'],h7:[60,5,'min']}[h.id];if(!c||h.type!=='seg')continue;const[f,step,unit]=c;
 Object.assign(h,{type:'dial',goal:h.goal*f,max:h.goal*f*2,step,unit});for(const e of Object.values(S.log))if(e[h.id]!==undefined)e[h.id]*=f}}
+let tv='tag',tsel=null,topen=null,tm=0;
+const CAT={Alltag:'#9b8bd0',Schule:'#6f8fc0',Arbeit:'#8aa97f',Haushalt:'#d9a93f',Privat:'#e59aac'};
+const late=t=>{let p=t.pen||0;const end=t.done||(t.del?t.del:today());for(let d=t.date,i=0;d<end;d=add(d,1),i++)p+=i?10:5;return p};
+const todoPoints=()=>S.todos.reduce((n,t)=>n+(t.done?1:0)-late(t),0);
+const shown=t=>t.done||(t.date<today()?today():t.date),onDay=d=>S.todos.filter(t=>!t.del&&shown(t)===d),over=t=>!t.done&&t.date<today();
+const nice=(d,o={weekday:'short',day:'numeric',month:'numeric'})=>new Date(d+'T12:00').toLocaleDateString('de-DE',o);
+function tRow(t){const o=over(t),subs=t.subs||[],edit=topen===t.id;
+return `<div class="todo" style="border-color:${CAT[t.cat]||CAT.Alltag}"><div class="row"><button data-tdone="${t.id}" class="${t.done?'g':''}" aria-label="erledigt">${t.done?'✓':'○'}</button><span class="${t.done?'strike':''}">${o||t.prio?'<b class="imp">Wichtig</b> ':''}${esc(t.title)}<br><small class="mute">${t.cat}${o?' · offen seit '+nice(t.date):''}${t.rep?' · wiederholt':''}${subs.length?` · ${subs.filter(s=>s.done).length}/${subs.length}`:''}</small></span><button data-topen="${t.id}">${edit?'Zu':'Mehr'}</button></div>
+${subs.map((s,i)=>`<button class="sub ${s.done?'g':''}" data-tsub="${t.id}" data-i="${i}">${s.done?'✓':'○'} ${esc(s.t)}</button>`).join('')}
+${edit?`<p><input type="text" id="et" value="${esc(t.title)}"></p><p><input type="date" id="ed" value="${shown(t)}"> <select id="ec">${Object.keys(CAT).map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select> <select id="er">${[['','Einmalig'],['d','Täglich'],['w','Wöchentlich'],['m','Monatlich']].map(([v,n])=>`<option value="${v}" ${v===t.rep?'selected':''}>${n}</option>`).join('')}</select> <label><input type="checkbox" id="ep" ${t.prio?'checked':''}>Wichtig</label></p><textarea id="es" rows="3" placeholder="Unteraufgaben, eine pro Zeile">${esc(subs.map(s=>s.t).join('\n'))}</textarea><div class="row"><button data-tsave="${t.id}">Speichern</button><button data-tmove="${t.id}">Auf morgen</button>${o?`<button data-tontime="${t.id}">War pünktlich erledigt</button>`:''}<button data-tdel="${t.id}">Löschen</button></div>`:''}</div>`}
+function todoPage(){const t=today(),d=tsel||t,list=x=>onDay(x).sort((a,b)=>!!a.done-!!b.done||(over(b)||b.prio)-(over(a)||a.prio));
+let h=`<h1>To-dos</h1><div class="wide row">${[['tag','Tag'],['woche','Woche'],['monat','Monat']].map(([v,n])=>`<button data-tv="${v}" class="${tv===v?'g':''}">${n}</button>`).join('')}</div>
+<div class="card wide"><textarea id="tn" rows="3" placeholder="Ein To-do pro Zeile, z. B. 12.1. Zahnarzt 15:00 (! am Anfang = wichtig)"></textarea><div class="row"><input type="date" id="tdate" value="${d}"><button data-tadd="1">Hinzufügen</button></div></div>`;
+if(tv==='tag')h+=`<div class="card wide"><div class="row"><button data-tgo="${add(d,-1)}">‹</button><span><b>${d===t?'Heute':nice(d)}</b></span><button data-tgo="${add(d,1)}">›</button></div>${list(d).map(tRow).join('')||'<p class="mute">Keine To-dos.</p>'}</div>`;
+else if(tv==='woche')h+=[0,1,2,3,4,5,6].map(i=>{const x=add(mon(d),i);return `<div class="card"><button data-tgo="${x}">${nice(x)}</button>${list(x).map(a=>`<p class="${a.done?'strike':''}">${over(a)||a.prio?'❗ ':''}${esc(a.title)}</p>`).join('')||'<p class="mute">frei</p>'}</div>`}).join('');
+else{const f=new Date();f.setDate(1);f.setMonth(f.getMonth()+tm);const s=iso(f),len=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();
+h+=`<div class="card wide"><div class="row"><button data-tm="-1">‹</button><span>${nice(s,{month:'long',year:'numeric'})}</span><button data-tm="1">›</button></div><div class="cal">${'<i></i>'.repeat((wd(s)+6)%7)}${Array.from({length:len},(_,i)=>{const x=add(s,i),l=onDay(x),o=l.filter(a=>!a.done).length;return `<button data-tgo="${x}" class="${!l.length?'':o?'y':'g'}">${i+1}<br><small>${l.length?(o||'✓'):'·'}</small></button>`}).join('')}</div></div>`}return h}
+function todoClick(b){const q=b.dataset,f=id=>S.todos.find(t=>t.id===id),uid=()=>'t'+Date.now()+Math.random().toString(36).slice(2,6);
+const move=(t,to)=>{if(to===shown(t))return;t.pen=late(t);t.date=to};
+if(q.tv)tv=q.tv;else if(q.tgo){tsel=q.tgo;tv='tag'}else if(q.tm)tm+=+q.tm;else if(q.topen)topen=topen===q.topen?null:q.topen;
+else if(q.tadd){const def=$('tdate').value||today();for(let l of $('tn').value.split('\n')){l=l.trim();if(!l)continue;let prio=l[0]==='!',date=def;if(prio)l=l.slice(1).trim();
+const m=l.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})?\s+(.+)$/);if(m){let y=+m[3]||new Date().getFullYear();const mk=()=>`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;if(!m[3]&&mk()<today())y++;date=mk();l=m[4]}
+S.todos.push({id:uid(),title:l,date:date<today()?today():date,done:null,prio,cat:'Alltag',rep:'',subs:[]})}save()}
+else if(q.tdone){const t=f(q.tdone);if(t.done){t.done=null;S.todos=S.todos.filter(x=>x.id!==t.next||x.done);delete t.next}else{t.done=today();repeat(t)}save()}
+else if(q.tontime){const t=f(q.tontime);t.done=t.date;repeat(t);save()}
+else if(q.tsub){const s=f(q.tsub).subs[q.i];s.done=!s.done;save()}
+else if(q.tmove){move(f(q.tmove),add(today()>shown(f(q.tmove))?today():shown(f(q.tmove)),1));save()}
+else if(q.tdel){if(confirm('To-do löschen?')){f(q.tdel).del=today();save()}}
+else if(q.tsave){const t=f(q.tsave),to=$('ed').value;t.title=$('et').value.trim()||t.title;t.cat=$('ec').value;t.rep=$('er').value;t.prio=$('ep').checked;
+t.subs=$('es').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>({t:x,done:!!t.subs.find(s=>s.t===x&&s.done)}));if(to&&!t.done&&to>=today())move(t,to);topen=null;save()}
+else return false;return true;
+function repeat(t){if(!t.rep)return;let n=t.date;do{if(t.rep==='m'){const x=new Date(n+'T12:00');x.setMonth(x.getMonth()+1);n=iso(x)}else n=add(n,t.rep==='w'?7:1)}while(n<=today());
+t.next=uid();S.todos.push({...t,id:t.next,date:n,done:null,pen:0,next:undefined,subs:t.subs.map(s=>({t:s.t,done:false}))})}}
 const MSG=['Schön, dass du da bist! Heute zählt jeder kleine Schritt.','Los geht’s, ich feuere dich an!','Pausen gehören dazu. Du darfst auch mal durchatmen.','Du und ich, wir schaffen das in deinem Tempo!'];
 function energy(){const d=today(),l=(S.habits||[]).filter(h=>due(h,d)),r=l.length?l.filter(h=>done(h,d)).length/l.length:0,e=S.pause[d]?70:Math.round(40+60*r);return `<p>Energie: ${S.pause[d]?'erholt sich':r===1?'stolz und voller Energie':r>=.5?'fröhlich':'entspannt'}</p><div class="bar"><i style="width:${e}%"></i></div>`}
 function card(k){const[t,c,txt]=CARDS[k];
-const body=k==='igel'?hazel()+`<p id="say">${MSG[new Date().getDate()%MSG.length]}</p>${energy()}`:k==='punkte'?`<div class="stats"><div>${ICON.p}<span><b>${points()}</b>Punkte</span></div><div>${ICON.e}<span><b>${acorns()}</b>Eicheln</span></div></div>`:k==='habits'?(S.habits||[]).filter(h=>due(h,today())).map(h=>`<p>${ic(h.icon)} ${esc(h.name)} ${done(h,today())?'✓':''}</p>`).join('')+'<button data-p="habits">Eintragen</button>':`<p>${txt}</p>`;
+const body=k==='igel'?hazel()+`<p id="say">${MSG[new Date().getDate()%MSG.length]}</p>${energy()}`:k==='punkte'?`<div class="stats"><div>${ICON.p}<span><b>${points()}</b>Punkte</span></div><div>${ICON.e}<span><b>${acorns()}</b>Eicheln</span></div></div>`:k==='habits'?(S.habits||[]).filter(h=>due(h,today())).map(h=>`<p>${ic(h.icon)} ${esc(h.name)} ${done(h,today())?'✓':''}</p>`).join('')+'<button data-p="habits">Eintragen</button>':k==='aufgaben'?(onDay(today()).map(t=>`<p class="${t.done?'strike':''}">${over(t)||t.prio?'❗ ':''}${esc(t.title)}</p>`).join('')||'<p>Heute nichts offen.</p>')+'<button data-p="planer">Zu den To-dos</button>':`<p>${txt}</p>`;
 return `<section class="card ${k==='igel'?'hero':''}"><h2>${t}</h2>${body}</section>`}
 function render(){theme();
 $('nav').innerHTML=Object.entries(PAGES).map(([k,v])=>`<button data-p="${k}" ${k===page?'aria-current="page"':''}>${v}</button>`).join('');
@@ -177,6 +211,7 @@ else if(page==='mehr'){h+=`<h1>Einstellungen</h1><div class="card"><h2>Dein Name
 <div class="card"><h2>Backup</h2><p>${S.lastBackup?'Zuletzt exportiert am '+new Date(S.lastBackup).toLocaleDateString('de-DE'):'Noch kein Backup.'}</p><button id="exp">Backup exportieren</button> <label class="file">Backup importieren<input type="file" id="imp" accept=".json" hidden></label></div>`}
 else if(page==='habits'&&S.habits)h+=habitsPage();
 else if(page==='igel')h+=hazelPage();else if(page==='belohnung')h+=rewardPage();
+else if(page==='planer')h+=todoPage();
 else h+=`<h1>${PAGES[page]}</h1><p class="card">Dieser Bereich wird als Nächstes gebaut.</p>`;
 $('app').innerHTML=h}
 async function exportData(){const now=Date.now(),f=new File([JSON.stringify({...S,lastBackup:now},null,2)],'hazel-backup-'+new Date().toLocaleDateString('sv')+'.json',{type:'application/json'});
@@ -187,6 +222,7 @@ if(d.p){page=d.p;scrollTo(0,0)}else if(d.up>0){const i=+d.up;[S.order[i-1],S.ord
 else if(d.hide){S.hidden=S.hidden.includes(d.hide)?S.hidden.filter(x=>x!==d.hide):[...S.hidden,d.hide];save()}
 else if(S.habits&&habitClick(t)){}
 else if(shopClick(t)){}
+else if(todoClick(t)){}
 else if(t.id==='exp'){exportData();return}render()});
 document.addEventListener('change',async e=>{const t=e.target;
 if(t.id==='season'){S.season=t.value;save()}
