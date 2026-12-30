@@ -27,10 +27,13 @@ textarea,input[type=date]{font:inherit;padding:10px;border:1px solid var(--line)
 select{width:100%}.todo .row input[type=date]{width:150px;flex:none}.todo .row input[type=text]{min-width:0}
 .day{text-align:center;padding:8px 0;border-radius:10px}.now{outline:2px solid var(--ink)}
 .bar.line{background:#eeebf6;height:10px}.mood{font-size:1.7rem;flex:1}
+.scale{width:100%;height:44px;accent-color:#9b8bd0}
+.food{width:100%;max-height:200px;object-fit:cover;border-radius:12px}.food[hidden]{display:none}.pers{width:64px!important;flex:none}.item{margin-top:14px}.item input,.item select{min-width:0;flex:1}
+.filters{display:flex;flex-wrap:wrap;gap:6px}.filter{opacity:.65}.filter.on{opacity:1;outline:2px solid var(--ink)}.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-items:start}.rec{border:1px solid;border-radius:18px;overflow:hidden}.rec.open{grid-column:1/-1}.tile{display:block;width:100%;background:none;box-shadow:none;padding:0 0 10px;border-radius:0}.tile img,.nofoto{display:block;width:100%;height:140px;object-fit:cover;margin-bottom:8px}.rec.open .tile img{height:240px}.nofoto{font-size:3rem;line-height:140px}.det{padding:0 16px 16px}
 </style></head><body><main id="app">Lädt …</main><nav id="nav"></nav><script>
 const PAGES={start:'Start',habits:'Habits',igel:'Hazel',belohnung:'Belohnungen',planer:'To-dos',lernen:'Lernen',ziele:'Ziele',reflexion:'Reflexion',kueche:'Küche',mehr:'Einstellungen'};
 const CARDS={ziele:['Aktuelle Ziele','--lav'],igel:['Hazel','--rosa'],aufgaben:['To-dos heute','--lav','Noch nichts geplant. Der Planer kommt bald.'],habits:['Habits heute','--salbei','Deine Habits kommen im nächsten Schritt.'],punkte:['Dein Stand','--gelb']};
-const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[],todos:[],exams:[],goals:[],ghist:{},refl:{}});
+const fresh=()=>({app:'hazel',version:1,name:'Sara',order:Object.keys(CARDS),hidden:[],lastBackup:null,habits:null,log:{},pause:{},rewards:[],spent:0,owned:[],worn:[],todos:[],exams:[],goals:[],ghist:{},refl:{},recipes:[],plan:{},have:{},got:{},area:{}});
 let S=fresh(),db,ok=false,page='start',note='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -249,16 +252,16 @@ ${g.subs.map((s,i)=>`<button class="sub ${s.done?'g':''}" data-gsub="${g.id}" da
 function gForm(g){const o=(a,v)=>a.map(([k,n])=>`<option value="${k}" ${k==v?'selected':''}>${n}</option>`).join('');
 return `<p><input type="text" id="gt" value="${esc(g.title||'')}" placeholder="Titel"></p><p><input type="text" id="gi" value="${esc(g.icon||'')}" placeholder="Symbol (Emoji)"></p><p><textarea id="gd" rows="2" placeholder="Beschreibung und Notizen">${esc(g.desc||'')}</textarea></p><p><textarea id="gu" rows="4" placeholder="Unterziele, eines pro Zeile">${esc((g.subs||[]).map(s=>s.t).join('\n'))}</textarea></p><p><b>Kategorie</b><select id="gc">${o(AREA.map(a=>[a,a]),g.cat)}</select></p><p><b>Größe</b><select id="gz">${o(Object.entries(SIZE).map(([k,n])=>[k,`${n}: ${k} Punkte`]),g.size)}</select></p><p><b>Status</b><select id="gs">${o(GS.map(a=>[a,a]),g.status||'aktiv')}</select></p><p>Start<input type="date" id="ga" value="${g.start||today()}">Ziel bis<input type="date" id="ge" value="${g.end||''}"></p><button data-gsave="${g.id||'new'}">Speichern</button> `}
 function goalPage(){return `<h1>Ziele</h1><div class="card"><h2>Lebensbereiche</h2>${radar()}</div><div class="card"><h2>Entwicklung</h2><p>${S.goals.filter(g=>prog(g)===100).length} von ${S.goals.length} Zielen erreicht</p>${trend()}</div>${S.goals.map(gCard).join('')}<div class="card wide"><button data-gopen="new">Neues Ziel</button>${gopen==='new'?gForm({size:25}):''}</div>`}
-const Q=['Worauf bin ich stolz?','Was ist mir schwergefallen?','Was möchte ich als Nächstes anders machen?'],MOOD=['😞','😕','😐','🙂','😄'];
+const Q=['Worauf bin ich stolz?','Was ist mir schwergefallen?','Was möchte ich als Nächstes anders machen?'],sc=e=>e?.score??(e?.mood!==undefined?e.mood*2+2:undefined);
 const rkey=()=>rv==='w'?'w:'+mon(today()):'m:'+today().slice(0,7),rname=k=>k[0]==='w'?'Woche ab '+nice(k.slice(2)):nice(k.slice(2)+'-01',{month:'long',year:'numeric'});
 function stats(k){const from=k.slice(2)+(k[0]==='m'?'-01':''),inR=d=>k[0]==='m'?d.startsWith(k.slice(2)):d>=from&&d<add(from,7);let h=0;
 for(let d=from;d<=today()&&inR(d);d=add(d,1))h+=S.habits.filter(x=>due(x,d)&&done(x,d)).length;
 return `${h} Habits erfüllt · ${S.todos.filter(t=>t.done&&inR(t.done)).length} To-dos erledigt · ${S.goals.filter(g=>g.reached&&inR(g.reached)).length} Ziele erreicht`}
 function reflPage(){const k=rsel||rkey(),e=S.refl[k]||{a:[]};
-return `<h1>Reflexion</h1><div class="wide row"><button data-rv="w" class="${k[0]==='w'?'g':''}">Woche</button><button data-rv="m" class="${k[0]==='m'?'g':''}">Monat</button></div><div class="card wide"><h2>${rname(k)}</h2><p class="mute">${stats(k)}</p><div class="row">${MOOD.map((m,i)=>`<button data-mood="${i}" class="mood ${e.mood===i?'g':''}">${m}</button>`).join('')}</div>${Q.map((q,i)=>`<p><b>${q}</b><textarea data-ra="${i}" rows="3">${esc(e.a[i]||'')}</textarea></p>`).join('')}<p class="mute">Wird beim Schreiben gespeichert.</p></div>
-<div class="card wide"><h2>Frühere Einträge</h2>${Object.keys(S.refl).sort((a,b)=>b.slice(2).localeCompare(a.slice(2))).map(x=>`<p><button data-ro="${x}">${MOOD[S.refl[x].mood]||'📝'} ${rname(x)}</button></p>`).join('')||'<p class="mute">Noch keine.</p>'}</div>`}
+return `<h1>Reflexion</h1><div class="wide row"><button data-rv="w" class="${k[0]==='w'?'g':''}">Woche</button><button data-rv="m" class="${k[0]==='m'?'g':''}">Monat</button></div><div class="card wide"><h2>${rname(k)}</h2><p class="mute">${stats(k)}</p><p><b>Wie war ${k[0]==='w'?'deine Woche':'dein Monat'}?</b> <span id="sv">${sc(e)??'–'}</span> / 10</p><input type="range" class="scale" data-score min="1" max="10" step="1" value="${sc(e)??5}" aria-label="Bewertung"><div class="row mute"><span>schwierig</span><span style="text-align:right">großartig</span></div>${Q.map((q,i)=>`<p><b>${q}</b><textarea data-ra="${i}" rows="3">${esc(e.a[i]||'')}</textarea></p>`).join('')}<p class="mute">Wird beim Schreiben gespeichert.</p></div>
+<div class="card wide"><h2>Frühere Einträge</h2>${Object.keys(S.refl).sort((a,b)=>b.slice(2).localeCompare(a.slice(2))).map(x=>`<p><button data-ro="${x}">${rname(x)}${sc(S.refl[x])?' · '+sc(S.refl[x])+'/10':''}</button></p>`).join('')||'<p class="mute">Noch keine.</p>'}</div>`}
 const rEntry=()=>S.refl[rsel||rkey()]??={a:[]};
-document.addEventListener('input',e=>{const i=e.target.dataset.ra;if(i!==undefined){rEntry().a[i]=e.target.value;save()}});
+document.addEventListener('input',e=>{if(e.target.dataset.score!==undefined){rEntry().score=+e.target.value;$('sv').textContent=e.target.value;save()}const i=e.target.dataset.ra;if(i!==undefined){rEntry().a[i]=e.target.value;save()}});
 function zClick(b){const q=b.dataset,f=id=>S.goals.find(g=>g.id===id),mark=g=>{if(prog(g)===100){g.reached??=today();g.status='erreicht'}else{delete g.reached;if(g.status==='erreicht')g.status='aktiv'}hist();save()};
 if(q.gopen)gopen=gopen===q.gopen?null:q.gopen;else if(q.gsub){const g=f(q.gsub);g.subs[q.i].done=!g.subs[q.i].done;mark(g)}
 else if(q.gsave){const title=$('gt').value.trim();if(!title)return true;let g=f(q.gsave);if(!g){g={id:'g'+Date.now(),subs:[]};S.goals.push(g)}
@@ -266,6 +269,50 @@ Object.assign(g,{title,icon:$('gi').value,desc:$('gd').value,cat:$('gc').value,s
 if(g.subs.length)mark(g);else{if(g.status==='erreicht')g.reached??=today();else delete g.reached;hist();save()}gopen=null}
 else if(q.gdel){if(confirm('Ziel löschen? Seine Punkte entfallen dann.')){S.goals=S.goals.filter(g=>g.id!==q.gdel);hist();save()}}
 else if(q.rv){rv=q.rv;rsel=null}else if(q.ro)rsel=q.ro;else if(q.mood){rEntry().mood=+q.mood;save()}else return false;return true}
+let kt='rez',kw=0,kopen=null,kedit=null,kfoto=null;
+const SLOT=['Frühstück','Mittagessen','Abendessen','Snack'];
+const AREAS={'Obst & Gemüse':'apfel|äpfel|banane|beere|zitrone|limette|orange|tomate|gurke|paprika|zwiebel|knoblauch|karotte|möhre|kartoffel|salat|spinat|zucchini|brokkoli|pilz|champignon|avocado|lauch|ingwer|kürbis|petersilie|basilikum|schnittlauch','Tiefkühl':'tk |tiefkühl|eis$','Kühlregal':'milch|joghurt|quark|sahne|butter|käse|feta|mozzarella|parmesan|ei$|eier|tofu|hefe|skyr','Fleisch & Fisch':'fleisch|hähnchen|huhn|hack|rind|schwein|schinken|wurst|lachs|fisch|thunfisch|garnele','Backwaren':'brot|brötchen|toast|wrap|tortilla','Gewürze':'salz|pfeffer|gewürz|curry|paprikapulver|zimt|oregano|muskat','Getränke':'saft|wasser|wein|cola','Vorrat':'mehl|zucker|reis|nudel|pasta|spaghetti|öl|essig|hafer|linsen|bohnen|kichererbsen|dose|passiert|brühe|honig|backpulver|schoko|nüsse|mandel|senf','Sonstiges':'(?!)'};
+const areaOf=n=>S.area[n]||Object.keys(AREAS).find(a=>new RegExp(AREAS[a]).test(n))||'Sonstiges';
+function parse(l){const m=l.trim().match(/^(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)?\s*(?:(kg|g|ml|l|el|tl|stück|stk|prisen?|dosen?|packung|pck|bund|zehen?|becher|scheiben?)\.?\s+)?(.+)$/i);if(!m)return null;
+let q=null,u=(m[2]||'').toLowerCase();if(m[1]){const p=m[1].split('/');q=p[1]?p[0]/p[1]:+m[1].replace(',','.')}
+if(u==='kg'){u='g';q*=1000}if(u==='l'){u='ml';q*=1000}
+u={el:'EL',tl:'TL',stk:'',stück:'',pck:'Packung',prisen:'Prise',dosen:'Dose',zehen:'Zehe',scheiben:'Scheibe'}[u]??({prise:'Prise',dose:'Dose',packung:'Packung',bund:'Bund',zehe:'Zehe',becher:'Becher',scheibe:'Scheibe'}[u]??u);return{q,u,n:m[3].trim()}}
+const num=q=>(Math.round(q*100)/100).toLocaleString('de-DE'),amt=(q,u)=>q===null?'':u==='g'&&q>=1000?num(q/1000)+' kg':u==='ml'&&q>=1000?num(q/1000)+' l':num(q)+(u?' '+u:'');
+const scaled=(r,p)=>r.ing.split('\n').map(parse).filter(Boolean).map(i=>({...i,q:i.q===null?null:i.q*p/r.portions}));
+const wstart=()=>add(mon(today()),kw*7);
+function meals(){const out=[];for(let i=0;i<7;i++){const d=add(wstart(),i);SLOT.forEach((n,s)=>{const m=S.plan[d+'|'+s],r=m&&S.recipes.find(x=>x.id===m.r);if(r)out.push({d,n,r,p:m.p||2})})}return out}
+function shop(){const m={};for(const x of meals())for(const i of scaled(x.r,x.p)){const k=i.n.toLowerCase()+'|'+i.u;m[k]??={k,n:i.n,u:i.u,q:null};if(i.q!==null)m[k].q=(m[k].q||0)+i.q}return Object.values(m)}
+const ingList=(r,p)=>`<ul>${scaled(r,p).map(i=>`<li>${amt(i.q,i.u)} ${esc(i.n)}</li>`).join('')}</ul>`;
+const macro=r=>[r.kcal&&r.kcal+' kcal',r.ew&&r.ew+' g Eiweiß',r.kh&&r.kh+' g Kohlenhydrate',r.fett&&r.fett+' g Fett'].filter(Boolean).join(' · ');
+const RC={'Frühstück':'#f5df8e',Hauptmahlzeit:'#b5d3a8',Snack:'#f7c59a',Dessert:'#f2b8ca',Kuchen:'#b9a9e3','Getränke':'#a9c8e8',Dips:'#a8dcd1',Sonstiges:'#e3d5c3'},DIFF=['leicht','mittel','schwer'];
+const rc=r=>RC[r.cat]?r.cat:/essen/.test(r.cat)?'Hauptmahlzeit':'Sonstiges';let fc='',fd='';
+function rList(){const chip=(k,v,label,col,on)=>`<button data-${k}="${v}" class="filter ${on?'on':''}" ${col?`style="background:${col}"`:''}>${label}</button>`,order=Object.keys(RC);
+const l=S.recipes.filter(r=>(!fc||rc(r)===fc)&&(!fd||r.diff===fd)).sort((a,b)=>order.indexOf(rc(a))-order.indexOf(rc(b))||a.title.localeCompare(b.title,'de'));
+return `<div class="wide filters">${chip('fc','','Alle','',!fc)}${order.map(c=>chip('fc',c,c,RC[c],fc===c)).join('')}</div><div class="wide filters">${chip('fd','','Jede Stufe','',!fd)}${DIFF.map(d=>chip('fd',d,d,'',fd===d)).join('')}</div>
+<div class="wide rgrid">${l.map(r=>{const o=kopen===r.id,c=RC[rc(r)];return `<div class="rec ${o?'open':''}" style="background:linear-gradient(${c}77,${c}77),#fff;border-color:${c}" data-name="${esc((r.title+' '+r.ing).toLowerCase())}"><button class="tile" data-ropen="${r.id}" aria-expanded="${o}">${r.foto?`<img src="${r.foto}" alt="">`:`<span class="nofoto" style="background:${c}">${esc(r.title.slice(0,1))}</span>`}<b>${esc(r.title)}</b></button>${o?`<div class="det"><p class="mute">${rc(r)}${r.diff?' · '+r.diff:''}${r.time?' · '+esc(r.time)+' Min.':''}</p><div class="row"><button data-rserv="-1">−</button><span>${servings} Personen</span><button data-rserv="1">+</button></div>${ingList(r,servings)}<ol>${r.steps.split('\n').filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="mute">${esc(macro(r))}</p><p>${esc(r.note)}</p><button data-redit="${r.id}">Ändern</button> <button data-rdel="${r.id}">Löschen</button></div>`:''}</div>`}).join('')||`<p>${S.recipes.length?'Keine Rezepte in dieser Auswahl.':'Lege mit „Neu“ dein erstes Rezept an.'}</p>`}</div>`}
+function rForm(r){const f=(id,v,ph,extra='')=>`<p><input type="text" id="${id}" value="${esc(v??'')}" placeholder="${ph}" ${extra}></p>`,n='inputmode="decimal"';
+return `<div class="card wide"><h2>${r.id?'Rezept ändern':'Neues Rezept'}</h2>${f('rn',r.title,'Rezeptname')}<p><b>Kategorie</b><select id="rcat">${Object.keys(RC).map(s=>`<option ${r.cat&&s===rc(r)?'selected':''}>${s}</option>`).join('')}</select></p><p><b>Schwierigkeit</b><select id="rdiff">${DIFF.map(d=>`<option ${d===r.diff?'selected':''}>${d}</option>`).join('')}</select></p><p><label class="file">Foto wählen<input type="file" id="rfoto" accept="image/*" hidden></label></p><img id="rprev" class="food" ${kfoto?`src="${kfoto}"`:'hidden'} alt="">
+<p><b>Für Personen</b></p>${f('rp',r.portions||2,'Personen',n)}<p><b>Zutaten</b>, eine pro Zeile</p><textarea id="ri" rows="7" placeholder="500 g Mehl&#10;2 Eier&#10;1 EL Öl">${esc(r.ing||'')}</textarea><p><b>Zubereitung</b></p><textarea id="rs" rows="6" placeholder="Ein Schritt pro Zeile">${esc(r.steps||'')}</textarea>${f('rz',r.time,'Zeit in Minuten',n)}<p><b>Nährwerte pro Portion</b> (freiwillig)</p>${f('rk1',r.kcal,'kcal',n)}${f('rew',r.ew,'Eiweiß in g',n)}${f('rkh',r.kh,'Kohlenhydrate in g',n)}${f('rfe',r.fett,'Fett in g',n)}<p><textarea id="rno" rows="2" placeholder="Eigene Notizen">${esc(r.note||'')}</textarea></p><button data-rsave="${r.id||'new'}">Speichern</button> <button data-rcancel="1">Abbrechen</button></div>`}
+function kPage(){let h=`<h1>Küche</h1><div class="wide row">${[['rez','Rezepte'],['plan','Wochenplan'],['liste','Einkaufsliste'],['koch','Kochliste']].map(([v,n])=>`<button data-kt="${v}" class="${kt===v?'g':''}">${n}</button>`).join('')}</div>`;
+if(kt==='rez'){if(kedit)return h+rForm(S.recipes.find(r=>r.id===kedit)||{});
+return h+`<div class="wide row"><input type="text" id="rq" placeholder="Rezepte suchen"><button data-redit="new">Neu</button></div>`+rList()}
+const nav=`<div class="card wide row"><button data-kw="-1">‹</button><span><b>Woche ab ${nice(wstart())}</b></span><button data-kw="1">›</button></div>`;h+=nav;
+if(kt==='plan')return h+[0,1,2,3,4,5,6].map(i=>{const d=add(wstart(),i);return `<div class="card"><h2>${nice(d)}</h2>${SLOT.map((n,s)=>{const k=d+'|'+s,m=S.plan[k]||{};return `<p class="mute">${n}</p><div class="row"><select data-slot="${k}"><option value="">–</option>${S.recipes.map(r=>`<option value="${r.id}" ${r.id===m.r?'selected':''}>${esc(r.title)}</option>`).join('')}</select>${m.r?`<input type="text" class="pers" inputmode="numeric" data-pers="${k}" value="${m.p||2}" aria-label="Personen">`:''}</div>`}).join('')}</div>`}).join('');
+if(kt==='liste'){const l=shop();return h+(l.length?Object.keys(AREAS).map(a=>{const it=l.filter(x=>areaOf(x.n.toLowerCase())===a);return it.length?`<div class="card"><h2>${a}</h2>${it.map(x=>{const id=wstart()+'|'+x.k,have=S.have[id]||0,rest=x.q===null?null:Math.max(0,x.q-have),got=S.got[id]||rest===0,big=(x.u==='g'||x.u==='ml')&&x.q>=1000;return `<div class="item"><div class="row"><button data-got="${esc(id)}" class="${got?'g':''}">${got?'✓':'○'}</button><span class="${got?'strike':''}">${amt(rest,x.u)} ${esc(x.n)}<br><small class="mute">${x.q===null?'':'benötigt '+amt(x.q,x.u)}</small></span></div><div class="row">${x.q===null?'':`<input type="text" inputmode="decimal" data-have="${esc(id)}" data-f="${big?1000:1}" value="${have?num(have/(big?1000:1)).replace('.',''):''}" placeholder="habe (${big?(x.u==='g'?'kg':'l'):x.u||'Stück'})">`}<select data-area="${esc(x.n.toLowerCase())}" aria-label="Bereich">${Object.keys(AREAS).map(o=>`<option ${o===a?'selected':''}>${o}</option>`).join('')}</select></div></div>`}).join('')}</div>`:''}).join(''):'<p class="card wide">Plane zuerst Rezepte im Wochenplan.</p>')}
+return h+(meals().map(x=>`<div class="card wide"><h2>${nice(x.d)} · ${x.n}: ${esc(x.r.title)}</h2><p class="mute">${x.p} Personen${x.r.time?' · '+esc(x.r.time)+' Min.':''}</p>${ingList(x.r,x.p)}<ol>${x.r.steps.split('\n').filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`).join('')||'<p class="card wide">Noch nichts geplant.</p>')}
+let servings=2;
+function kClick(b){const q=b.dataset;
+if(q.fc!==undefined){fc=q.fc;kopen=null}else if(q.fd!==undefined){fd=q.fd;kopen=null}else if(q.kt){kt=q.kt;kedit=null}else if(q.kw)kw+=+q.kw;else if(q.ropen){kopen=kopen===q.ropen?null:q.ropen;servings=2}else if(q.rserv)servings=Math.max(1,servings+ +q.rserv);
+else if(q.redit){kedit=q.redit;kfoto=S.recipes.find(r=>r.id===kedit)?.foto||null}else if(q.rcancel)kedit=null;
+else if(q.rsave){const title=$('rn').value.trim();if(!title)return true;let r=S.recipes.find(x=>x.id===q.rsave);if(!r){r={id:'k'+Date.now()};S.recipes.push(r)}
+const v=id=>$(id).value.trim();Object.assign(r,{title,cat:$('rcat').value,diff:$('rdiff').value,foto:kfoto,portions:Math.max(1,parseInt(v('rp'))||2),ing:v('ri'),steps:v('rs'),time:v('rz'),kcal:v('rk1'),ew:v('rew'),kh:v('rkh'),fett:v('rfe'),note:v('rno')});kedit=null;save()}
+else if(q.rdel){if(confirm('Rezept löschen?')){S.recipes=S.recipes.filter(r=>r.id!==q.rdel);save()}}
+else if(q.got){S.got[q.got]=!S.got[q.got];save()}else return false;return true}
+document.addEventListener('change',e=>{const t=e.target,q=t.dataset;
+if(t.id==='rfoto'&&t.files[0]){const img=new Image(),url=URL.createObjectURL(t.files[0]);img.onload=()=>{const f=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*f;c.height=img.height*f;c.getContext('2d').drawImage(img,0,0,c.width,c.height);kfoto=c.toDataURL('image/jpeg',.7);$('rprev').src=kfoto;$('rprev').hidden=false;URL.revokeObjectURL(url)};img.src=url;return}
+if(q.slot){if(t.value)S.plan[q.slot]={r:t.value,p:S.plan[q.slot]?.p||2};else delete S.plan[q.slot]}
+else if(q.pers){S.plan[q.pers].p=Math.max(1,parseInt(t.value)||2)}else if(q.have){S.have[q.have]=(parseFloat(t.value.replace(',','.'))||0)*q.f}else if(q.area){S.area[q.area]=t.value}else return;save();render()});
+document.addEventListener('input',e=>{if(e.target.id==='rq'){const s=e.target.value.toLowerCase();document.querySelectorAll('.rec').forEach(c=>c.style.display=c.dataset.name.includes(s)?'':'none')}});
 const MSG=['Schön, dass du da bist! Heute zählt jeder kleine Schritt.','Los geht’s, ich feuere dich an!','Pausen gehören dazu. Du darfst auch mal durchatmen.','Du und ich, wir schaffen das in deinem Tempo!'];
 function energy(){const d=today(),l=(S.habits||[]).filter(h=>due(h,d)),r=l.length?l.filter(h=>done(h,d)).length/l.length:0,e=S.pause[d]?70:Math.round(40+60*r);return `<p>Energie: ${S.pause[d]?'erholt sich':r===1?'stolz und voller Energie':r>=.5?'fröhlich':'entspannt'}</p><div class="bar"><i style="width:${e}%"></i></div>`}
 function card(k){const[t,c,txt]=CARDS[k];
@@ -287,6 +334,7 @@ else if(page==='igel')h+=hazelPage();else if(page==='belohnung')h+=rewardPage();
 else if(page==='planer')h+=todoPage();
 else if(page==='lernen')h+=lernPage();
 else if(page==='ziele')h+=goalPage();else if(page==='reflexion')h+=reflPage();
+else if(page==='kueche')h+=kPage();
 else h+=`<h1>${PAGES[page]}</h1><p class="card">Dieser Bereich wird als Nächstes gebaut.</p>`;
 $('app').innerHTML=h}
 async function exportData(){const now=Date.now(),f=new File([JSON.stringify({...S,lastBackup:now},null,2)],'hazel-backup-'+new Date().toLocaleDateString('sv')+'.json',{type:'application/json'});
@@ -300,6 +348,7 @@ else if(shopClick(t)){}
 else if(todoClick(t)){}
 else if(lernClick(t)){}
 else if(zClick(t)){}
+else if(kClick(t)){}
 else if(t.id==='exp'){exportData();return}render()});
 document.addEventListener('change',async e=>{const t=e.target;
 if(t.id==='season'){S.season=t.value;save()}
