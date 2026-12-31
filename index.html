@@ -94,11 +94,11 @@ function tile(h,d){const v=val(h,d),[c,b]=streak(h);const body=h.type==='seg'&&h
 :`<svg class="dial" data-dial="${h.id}" viewBox="0 0 200 135">${ring(h,v)}</svg><div class="row" style="justify-content:center"><button data-inc="${h.id}" data-n="-1">−</button><button data-inc="${h.id}" data-n="1">+</button></div>`;
 return `<section class="card p${S.habits.indexOf(h)%4}"><h2>${ic(h.icon)} ${esc(h.name)} ${done(h,d)?'✓':''}</h2>${body}<p class="mute">${h.week?'Diese Woche · ':''}Serie ${c} · Rekord ${b}</p></section>`}
 const missed=(h,x)=>{const t=today();return h.week?act(h,x)&&add(mon(x),6)<t&&!done(h,x):x<t&&due(h,x)&&!done(h,x)&&!free(h,x)};
-function twice(h,x){if(!missed(h,x))return false;return[-1,1].some(dir=>{let y=x;for(let i=0;i<7;i++){y=add(y,h.week?7*dir:dir);if(h.week||due(h,y))return missed(h,y)}return false})}
+function twice(h,x){if(!missed(h,x))return false;let y=x;for(let i=0;i<7;i++){y=add(y,h.week?-7:-1);if(h.week||due(h,y))return missed(h,y)}return false}
 function hearts(x,y){for(let i=0;i<7;i++){const e=document.createElement('span');e.className='heart';e.textContent='♥';e.style.cssText=`left:${x+Math.random()*90-55}px;top:${y-10+Math.random()*30}px;font-size:${18+Math.random()*20}px;animation-delay:${i*.09}s;color:${['#e9798f','#f2a0b4','#c6a3e0'][i%3]}`;document.body.append(e);setTimeout(()=>e.remove(),2200)}}
 document.addEventListener('click',e=>{if(!e.target.closest?.('#igel')&&e.target.id!=='igel')return;const r=(document.getElementById('igel')||e.target).getBoundingClientRect?.();hearts(e.clientX||r.x+r.width/2,e.clientY||r.y+r.height/2)},true);
 function habitsPage(){const t=today(),d=sel||t,hs=S.habits.filter(h=>act(h,d)&&(h.week||due(h,d))),days=[0,1,2,3,4,5,6].map(i=>add(mon(d),i));
-const dot=(h,x)=>`<i class="dot ${x>t||!(h.week?act(h,x):due(h,x))?'':done(h,x)?'g':twice(h,x)?'rr':val(h,x)!==undefined?'y':x<t&&!free(h,x)?'r':''}" title="${x}"></i>`;
+const dot=(h,x)=>`<i class="dot ${x>t||!(h.week?act(h,x):due(h,x))?'':done(h,x)?'g':twice(h,x)?'rr':val(h,x)!==undefined||missed(h,x)?'y':''}" title="${x}"></i>`;
 const first=new Date();first.setDate(1);first.setMonth(first.getMonth()+month);const f=iso(first),len=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
 let cal='<i></i>'.repeat((wd(f)+6)%7);for(let i=0;i<len;i++){const x=add(f,i),l=S.habits.filter(h=>due(h,x)),n=l.filter(h=>done(h,x)).length;
 cal+=`<button data-day="${x}" class="${x>t||!l.length?'':n===l.length?'g':n?'y':x<t&&l.some(h=>!done(h,x)&&!free(h,x))?'r':''}" ${x>t?'disabled':''}>${i+1}</button>`}
