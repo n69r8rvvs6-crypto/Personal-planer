@@ -389,7 +389,7 @@ function track(){const now=pack();if(snap===null||now===snap){snap=now;return}
 if(!(window.event?.type==='input'&&Date.now()-snapT<4000)){undoStack.push(snap);if(undoStack.length>15)undoStack.shift()}snapT=Date.now();snap=now;$('undo').hidden=false}
 function undo(){if(!undoStack.length)return;snap=undoStack.pop();S=unpack(snap);db.transaction('kv','readwrite').objectStore('kv').put(S,'state');$('undo').hidden=!undoStack.length;render()}
 let bopen=null,bedit=null,bfoto=null;
-const BST={gelesen:'Gelesen',aktuell:'Lese ich gerade',wunsch:'Wunschliste'},BC=['#b9a9e3','#f2b8ca','#a9c8e8','#b5d3a8','#f5df8e','#f7c59a','#d9c3a5','#a8dcd1'];
+const BST={gelesen:'Gelesen',aktuell:'Lese ich gerade',ungelesen:'Noch nicht gelesen',wunsch:'Wunschliste'},BC=['#b9a9e3','#f2b8ca','#a9c8e8','#b5d3a8','#f5df8e','#f7c59a','#d9c3a5','#a8dcd1'];
 const bcol=b=>BC[[...(b.series||b.author||b.title)].reduce((n,c)=>n+c.charCodeAt(0),0)%BC.length];
 const bsort=(a,b)=>(a.author||'').localeCompare(b.author||'','de')||(a.series||'').localeCompare(b.series||'','de')||(+a.num||0)-(+b.num||0)||a.title.localeCompare(b.title,'de');
 const front=b=>b.cover?`<img src="${b.cover}" alt="Cover: ${esc(b.title)}">`:`<span class="gen" style="background:${bcol(b)}"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></span>`;
@@ -399,10 +399,11 @@ return `<div class="shelf">${Object.entries(g).map(([a,l])=>`<div class="grp"><d
 function bForm(b){const f=(id,v,p)=>`<p><input type="text" id="${id}" value="${esc(v||'')}" placeholder="${p}"></p>`;
 return `<div class="card wide"><h2>${b.id?'Buch ändern':'Neues Buch'}</h2>${f('bt',b.title,'Titel')}${f('ba',b.author,'Autor')}${f('bs',b.series,'Buchreihe (freiwillig)')}${f('bn',b.num,'Band-Nummer (freiwillig)')}<p><select id="bst">${Object.entries(BST).map(([k,n])=>`<option value="${k}" ${k===b.status?'selected':''}>${n}</option>`).join('')}</select></p><p><textarea id="bno" rows="3" placeholder="Meine Notizen">${esc(b.note||'')}</textarea></p><label class="file">Cover-Foto wählen<input type="file" id="bfoto" accept="image/*" hidden></label><img id="bprev" class="food" ${bfoto?`src="${bfoto}"`:'hidden'} alt=""><p><button data-bsave="${b.id||'new'}">Speichern</button> <button data-bcancel="1">Abbrechen</button></p></div>`}
 function libPage(){let h='<h1>Meine Bibliothek</h1>';if(bedit)return h+bForm(S.books.find(b=>b.id===bedit)||{status:'gelesen'});
-const by=s=>S.books.filter(b=>b.status===s).sort(bsort),now=by('aktuell'),read=by('gelesen'),wish=by('wunsch'),o=S.books.find(b=>b.id===bopen);
+const by=s=>S.books.filter(b=>b.status===s).sort(bsort),now=by('aktuell'),read=by('gelesen'),unread=by('ungelesen'),wish=by('wunsch'),o=S.books.find(b=>b.id===bopen);
 h+=`<div class="wide row"><input type="text" id="bq" placeholder="Titel, Autor oder Reihe suchen"><button data-bedit="new">+ Buch</button></div>
 <div class="card wide now-read"><h2>Lese ich gerade</h2><div class="stand">${now.map(b=>`<button class="cover bk" data-bopen="${b.id}" data-s="${bkey(b)}">${front(b)}</button>`).join('')||'<p class="mute">Noch kein aktuelles Buch.</p>'}</div></div>
 <div class="wide"><h2>Mein Regal · ${read.length} gelesen</h2>${read.length?shelf(read):'<p class="mute">Dein Regal wartet auf das erste Buch.</p>'}</div>
+<div class="wide"><h2>Noch nicht gelesen · ${unread.length}</h2>${unread.length?shelf(unread):'<p class="mute">Hier stehen Bücher, die noch auf dich warten.</p>'}</div>
 <div class="card wide"><h2>Wunschliste</h2><div class="stand">${wish.map(b=>`<button class="cover small bk" data-bopen="${b.id}" data-s="${bkey(b)}">${front(b)}</button>`).join('')||'<p class="mute">Noch keine Wünsche.</p>'}</div></div>`;
 if(o)h+=`<div class="modal"><div class="card"><div class="cover big">${front(o)}</div><h2>${esc(o.title)}</h2><p>${esc(o.author)}${o.series?' · '+esc(o.series)+(o.num?', Band '+esc(o.num):''):''}</p><p class="mute">${BST[o.status]}</p><p>${esc(o.note)}</p>${o.status!=='aktuell'?`<button data-bmove="aktuell">Jetzt lesen</button> `:''}${o.status!=='gelesen'?`<button data-bmove="gelesen">Gelesen</button> `:''}<button data-bedit="${o.id}">Ändern</button> <button data-bdel="${o.id}">Löschen</button> <button data-bclose="1">Schließen</button></div></div>`;
 return h}
